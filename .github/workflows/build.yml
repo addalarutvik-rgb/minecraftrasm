@@ -15,6 +15,6 @@ jobs:
       - run: ./gradlew build --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: rasm-client
-          path: build/libs/rasm-client-0.1.0.jar
+          name: glowify
+          path: build/libs/glowify-1.0.0.jar
           if-no-files-found: error

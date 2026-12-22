@@ -1,28 +1,22 @@
 {
   "schemaVersion": 1,
-  "id": "rasmclient",
+  "id": "glowify",
   "version": "${version}",
-  "name": "Culling Optimizer",
-  "description": "Quick-turn controls, client-side flight, and optional server-permitted flight.",
-  "environment": "*",
+  "name": "Glowify",
+  "description": "Client-side entity outlines with local colors, teams and exclusions.",
+  "environment": "client",
   "entrypoints": {
     "client": [
-      "dev.rasm.client.RasmClient"
-    ],
-    "main": [
-      "dev.rasm.flight.RasmMod"
+      "dev.glowify.client.Glowify"
     ]
   },
   "depends": {
     "fabricloader": ">=0.17.3",
-    "minecraft": "~1.21.11",
+    "minecraft": "1.21.11",
     "java": ">=21",
     "fabric-api": "*"
   },
   "mixins": [
-    {
-      "config": "rasmclient.client.mixins.json",
-      "environment": "client"
-    }
+    "glowify.client.mixins.json"
   ]
 }
