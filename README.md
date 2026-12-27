@@ -1,19 +1,19 @@
 # Glowify for Fabric 1.21.11
 
-[Download Glowify 1.4.4](https://github.com/addalarutvik-rgb/minecraftrasm/releases/download/glowify-v1.4.4/glowify-1.4.4.jar)
+[Download Glowify 1.5.0](https://github.com/addalarutvik-rgb/minecraftrasm/releases/download/glowify-v1.5.0/glowify-1.5.0.jar)
 
 Remove the previous mod JAR. Put Glowify and Fabric API for Minecraft 1.21.11 in your client’s mods folder. Launch with Fabric Loader and Java 21.
 
 ## Rerun
 
 1. Run `/rerun` and select the indicated empty hotbar slot. This slimeball is a client-side control and stays out of inventory transactions.
-2. Stand still on a solid block and right-click the slimeball. Your camera follows a local practice player. The action bar updates the runtime in ticks every 20 game ticks.
+2. Stand still on a solid block and right-click the slimeball. You control a second local Survival player with your skin while your original player stays in place. The practice player is visible only on your client and disappears on replay or cancellation. The action bar updates the runtime in ticks every 20 game ticks.
 3. Move, look, jump, sprint and sneak. You can select another slot for attack or use actions. Practicing leaves world blocks unchanged. During playback those actions can actually use items or break blocks.
 4. Select the slimeball and right-click again to return to the original view and replay. When the last frame finishes, the control stays until you land. A 30-second landing timeout leaves it available for another attempt.
 
 `/rerun cancel` during recording restores your view and keeps the slimeball. Run it while idle to remove the control. During playback it aborts and removes the control immediately. Death, changing worlds, disconnecting or a real item filling the slot also clears the run.
 
-Use on ordinary solid terrain. Practice approximates walking and jumping. Fluids, unusual surfaces, effects and server corrections can change the outcome. Playback uses the current world and hotbar. Inventory screens and chat are outside the recording. Recordings last up to one hour.
+Practice uses Minecraft player movement with Survival abilities. Your real game mode stays unchanged. Fluids, unusual surfaces, effects and server corrections can change the outcome. Playback uses the current world and hotbar. Inventory screens and chat are outside the recording. Recordings last up to one hour.
 
 ## Color avoidance
 

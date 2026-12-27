@@ -6,10 +6,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -25,7 +23,7 @@ public final class Rerun {
     private static Mode mode = Mode.OFF;
     private static LocalPlayer body;
     private static ClientLevel world;
-    private static RemotePlayer ghost;
+    private static PracticePlayer ghost;
     private static Vec3 origin;
     private static ItemStack token;
     private static int slot;
@@ -108,20 +106,17 @@ public final class Rerun {
         }
         latch = true;
         if (recording()) {
-            mc.setCameraEntity(body);
-            ghost = null;
+            removePracticePlayer(mc);
             mode = Mode.PLAY;
             message(mc, "Replaying " + frames.size() + " ticks");
         } else if (body.onGround() && !body.isPassenger() && !body.isUsingItem()
                    && body.getDeltaMovement().horizontalDistanceSqr() < .001) {
             origin = body.position();
-            ghost = new RemotePlayer(world, body.getGameProfile());
-            ghost.setPos(origin.x, origin.y, origin.z);
-            ghost.setYRot(body.getYRot());
-            ghost.setXRot(body.getXRot());
-            ghost.setOldPosAndRot();
-            ghost.setOnGround(true);
+            body.xxa = body.zza = 0;
+            body.setJumping(false);
+            ghost = new PracticePlayer(world, body);
             mirror();
+            world.addEntity(ghost);
             mode = Mode.RECORD;
             mc.setCameraEntity(ghost);
             message(mc, "Runtime: 0");
@@ -148,9 +143,9 @@ public final class Rerun {
             reset(mc, false);
             return;
         }
-        if (recording() && (mc.getCameraEntity() != ghost || body.position().distanceToSqr(origin) > .04)) {
+        if (recording() && (ghost.isRemoved() || !ghost.isAlive() || mc.getCameraEntity() != ghost || body.position().distanceToSqr(origin) > .04)) {
             reset(mc, true);
-            message(mc, "Recording cancelled because the starting position changed.");
+            message(mc, "Recording cancelled. Practice player or starting position changed.");
             return;
         }
         if (mode != Mode.PLAY || mc.isPaused() || mc.screen != null) return;
@@ -173,28 +168,34 @@ public final class Rerun {
         } finally { dispatching = false; }
     }
 
+    // Capture exactly one frame per practice entity tick, before vanilla travel.
+    static boolean recordTick(PracticePlayer player) {
+        if (!recording() || ghost != player) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (frames.size() >= 72000) {
+            reset(mc, true);
+            message(mc, "Recording cancelled at the one-hour limit.");
+            return false;
+        }
+        var k = mc.options;
+        boolean keys = mc.screen == null;
+        Input in = new Input(keys && k.keyUp.isDown(), keys && k.keyDown.isDown(),
+            keys && k.keyLeft.isDown(), keys && k.keyRight.isDown(), keys && k.keyJump.isDown(),
+            keys && k.keyShift.isDown(), keys && k.keySprint.isDown());
+        boolean sprint = in.forward() && !in.shift() && (in.sprint() || ghost.isSprinting());
+        frames.add(new Frame(in, ghost.getYRot(), ghost.getXRot(), sprint,
+            body.getInventory().getSelectedSlot(), attack, keys && k.keyAttack.isDown(), use,
+            keys && !latch && k.keyUse.isDown()));
+        attack = use = false;
+        mirror();
+        ghost.drive(in, sprint);
+        if (frames.updateTimer()) message(mc, "Runtime: " + frames.size());
+        return true;
+    }
+
     private static void end(Minecraft mc) {
-        if (mc.isPaused() || mode == Mode.OFF) return;
-        if (recording()) {
-            if (frames.size() >= 72000) {
-                reset(mc, true);
-                message(mc, "Recording cancelled at the one-hour limit.");
-                return;
-            }
-            var k = mc.options;
-            boolean keys = mc.screen == null;
-            Input in = new Input(keys && k.keyUp.isDown(), keys && k.keyDown.isDown(),
-                keys && k.keyLeft.isDown(), keys && k.keyRight.isDown(), keys && k.keyJump.isDown(),
-                keys && k.keyShift.isDown(), keys && k.keySprint.isDown());
-            boolean sprint = in.forward() && !in.shift() && (in.sprint() || ghost.isSprinting());
-            frames.add(new Frame(in, ghost.getYRot(), ghost.getXRot(), sprint,
-                body.getInventory().getSelectedSlot(), attack, keys && k.keyAttack.isDown(), use,
-                keys && !latch && k.keyUse.isDown()));
-            attack = use = false;
-            mirror();
-            simulate(in, sprint);
-            if (frames.updateTimer()) message(mc, "Runtime: " + frames.size());
-        } else if (playing()) {
+        if (mc.isPaused()) return;
+        if (playing()) {
             current = null;
             var result = frames.finishTick(body.onGround());
             if (result != RerunTape.Result.RUNNING) {
@@ -205,27 +206,11 @@ public final class Rerun {
         }
     }
 
-    // The camera player is never added to the world and has no client connection.
-    private static void simulate(Input input, boolean sprint) {
-        ghost.setOldPosAndRot();
-        ghost.setSprinting(sprint);
-        ghost.setShiftKeyDown(input.shift());
-        boolean ground = ghost.onGround();
-        Vec3 velocity = ghost.getDeltaMovement();
-        double yaw = Math.toRadians(ghost.getYRot());
-        if (ground && input.jump()) {
-            double boost = sprint ? .2 : 0;
-            velocity = new Vec3(velocity.x - Math.sin(yaw) * boost, .42, velocity.z + Math.cos(yaw) * boost);
-        }
-        ghost.setDeltaMovement(velocity);
-        Vec3 axis = new Vec3((input.left()?1:0) - (input.right()?1:0), 0,
-            (input.forward()?1:0) - (input.backward()?1:0)).normalize();
-        float speed = (ground ? .1f : .02f) * (sprint ? 1.3f : 1f) * (input.shift() ? .3f : 1f);
-        ghost.moveRelative(speed, axis.scale(.98));
-        ghost.move(MoverType.SELF, ghost.getDeltaMovement());
-        Vec3 v = ghost.getDeltaMovement();
-        double drag = ground ? .546 : .91;
-        ghost.setDeltaMovement(v.x * drag, (v.y - .08) * .98, v.z * drag);
+    private static void removePracticePlayer(Minecraft mc) {
+        if (ghost == null) return;
+        if (mc.getCameraEntity() == ghost) mc.setCameraEntity(mc.player);
+        if (!ghost.isRemoved()) ghost.discard();
+        ghost = null;
     }
 
     private static void reset(Minecraft mc, boolean keep) {
@@ -233,8 +218,7 @@ public final class Rerun {
             mc.gameMode.stopDestroyBlock();
             if (body.isUsingItem()) mc.gameMode.releaseUsingItem(body);
         }
-        if (ghost != null && mc.getCameraEntity() == ghost) mc.setCameraEntity(mc.player);
-        ghost = null;
+        removePracticePlayer(mc);
         current = null;
         frames.clear();
         use = attack = false;
