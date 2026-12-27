@@ -3,7 +3,7 @@
   "id": "glowify",
   "version": "${version}",
   "name": "Glowify",
-  "description": "Fullbright Optimizer — Customize entity outlines, preview ghost items, avoid selected colors, and practice movement with Rerun.",
+  "description": "Fullbright optimizer",
   "environment": "client",
   "entrypoints": {
     "client": [

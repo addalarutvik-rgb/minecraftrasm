@@ -16,11 +16,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: glowify
-          path: build/libs/glowify-1.4.2.jar
+          path: build/libs/glowify-1.4.3.jar
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Glowify 1.4.2 with updated mod description'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Glowify 1.4.3 with updated mod description'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -33,9 +33,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          jar tf glowify-1.4.2.jar | grep -Fx dev/glowify/client/Rerun.class
-          unzip -p glowify-1.4.2.jar fabric.mod.json | jq -e '.name == "Glowify" and .description == "Fullbright Optimizer — Customize entity outlines, preview ghost items, avoid selected colors, and practice movement with Rerun."'
-          sha256sum glowify-1.4.2.jar > SHA256SUMS
-          gh release create glowify-v1.4.2 glowify-1.4.2.jar SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Glowify 1.4.2 for Fabric 1.21.11" --notes "Updates the mod description. All commands are unchanged."
-          gh release download glowify-v1.4.2 --repo "$GITHUB_REPOSITORY" -p glowify-1.4.2.jar -D verify
+          jar tf glowify-1.4.3.jar | grep -Fx dev/glowify/client/Rerun.class
+          unzip -p glowify-1.4.3.jar fabric.mod.json | jq -e '.name == "Glowify" and .description == "Fullbright optimizer"'
+          sha256sum glowify-1.4.3.jar > SHA256SUMS
+          gh release create glowify-v1.4.3 glowify-1.4.3.jar SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Glowify 1.4.3 for Fabric 1.21.11" --notes "Updates the mod description. All commands are unchanged."
+          gh release download glowify-v1.4.3 --repo "$GITHUB_REPOSITORY" -p glowify-1.4.3.jar -D verify
           (cd verify && sha256sum -c ../SHA256SUMS)
