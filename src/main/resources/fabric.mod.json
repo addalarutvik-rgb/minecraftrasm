@@ -3,7 +3,6 @@
   "id": "glowify",
   "version": "${version}",
   "name": "Glowify",
-  "description": "Client-side entity outlines with local colors, teams, exclusions, ghost items and color avoidance.",
   "environment": "client",
   "entrypoints": {
     "client": [
