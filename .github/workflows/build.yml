@@ -18,3 +18,23 @@ jobs:
           name: glowify
           path: build/libs/glowify-1.4.0.jar
           if-no-files-found: error
+
+  release-rerun:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Glowify 1.4.0 with Rerun'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: glowify
+      - name: Publish and verify the built client
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jar tf glowify-1.4.0.jar | grep -Fx dev/glowify/client/Rerun.class
+          sha256sum glowify-1.4.0.jar > SHA256SUMS
+          gh release create glowify-v1.4.0 glowify-1.4.0.jar SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Glowify 1.4.0 for Fabric 1.21.11" --notes "Adds /rerun ghost practice, input recording, playback, and /rerun cancel. Replace older Glowify JARs."
+          gh release download glowify-v1.4.0 --repo "$GITHUB_REPOSITORY" -p glowify-1.4.0.jar -D verify
+          (cd verify && sha256sum -c ../SHA256SUMS)

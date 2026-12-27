@@ -1,7 +1,5 @@
 package dev.glowify.client;
 
-import java.util.ArrayList;
-import java.util.List;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -23,14 +21,14 @@ public final class Rerun {
     private enum Mode { OFF, READY, RECORD, PLAY, LAND }
     private record Frame(Input keys, float yaw, float pitch, boolean sprint, int slot,
                          boolean attack, boolean mine, boolean use, boolean hold) {}
-    private static final List<Frame> frames = new ArrayList<>();
+    private static final RerunTape<Frame> frames = new RerunTape<>();
     private static Mode mode = Mode.OFF;
     private static LocalPlayer body;
     private static ClientLevel world;
     private static RemotePlayer ghost;
     private static Vec3 origin;
     private static ItemStack token;
-    private static int slot, cursor, landingTicks;
+    private static int slot;
     private static boolean latch, attack, use, dispatching;
     private static Frame current;
 
@@ -81,6 +79,8 @@ public final class Rerun {
         return reserved(index) && real.isEmpty() && (inv == body.getInventory()
             || ghost != null && inv == ghost.getInventory()) ? token : real;
     }
+
+    public static boolean heldUse() { return current != null && current.hold(); }
 
     public static boolean recording() { return mode == Mode.RECORD; }
     public static boolean playing() { return mode == Mode.PLAY || mode == Mode.LAND; }
@@ -153,12 +153,12 @@ public final class Rerun {
             message(mc, "Recording cancelled because the starting position changed.");
             return;
         }
-        if (mode != Mode.PLAY || mc.isPaused()) return;
-        if (cursor >= frames.size()) {
+        if (mode != Mode.PLAY || mc.isPaused() || mc.screen != null) return;
+        current = frames.next();
+        if (current == null) {
             mode = Mode.LAND;
             return;
         }
-        current = frames.get(cursor++);
         body.setYRot(current.yaw());
         body.setXRot(current.pitch());
         body.setSprinting(current.sprint());
@@ -168,7 +168,7 @@ public final class Rerun {
         try {
             var actions = (dev.glowify.client.mixin.RerunActions) mc;
             if (current.attack()) actions.glowify$attack();
-            if (current.mine()) actions.glowify$mine(true);
+            actions.glowify$mine(current.mine());
             if (current.use()) actions.glowify$use();
         } finally { dispatching = false; }
     }
@@ -193,16 +193,14 @@ public final class Rerun {
             attack = use = false;
             mirror();
             simulate(in, sprint);
-            if (frames.size() % 20 == 0) message(mc, "Runtime: " + frames.size());
+            if (frames.updateTimer()) message(mc, "Runtime: " + frames.size());
         } else if (playing()) {
             current = null;
-            if (cursor >= frames.size()) {
-                mode = Mode.LAND;
-                if (body.onGround() || ++landingTicks >= 600) {
-                    boolean landed = body.onGround();
-                    reset(mc, !landed);
-                    message(mc, landed ? "Rerun complete." : "Landing timed out. Slimeball ready.");
-                }
+            var result = frames.finishTick(body.onGround());
+            if (result != RerunTape.Result.RUNNING) {
+                boolean landed = result == RerunTape.Result.LANDED;
+                reset(mc, !landed);
+                message(mc, landed ? "Rerun complete." : "Landing timed out. Slimeball ready.");
             }
         }
     }
@@ -231,11 +229,14 @@ public final class Rerun {
     }
 
     private static void reset(Minecraft mc, boolean keep) {
+        if (playing() && body == mc.player && mc.gameMode != null && world == mc.level) {
+            mc.gameMode.stopDestroyBlock();
+            if (body.isUsingItem()) mc.gameMode.releaseUsingItem(body);
+        }
         if (ghost != null && mc.getCameraEntity() == ghost) mc.setCameraEntity(mc.player);
         ghost = null;
         current = null;
         frames.clear();
-        cursor = landingTicks = 0;
         use = attack = false;
         mode = keep ? Mode.READY : Mode.OFF;
         if (!keep) { body = null; world = null; token = null; }
