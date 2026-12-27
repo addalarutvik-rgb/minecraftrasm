@@ -5,6 +5,9 @@
   "client": [
     "ColorMovementMixin",
     "GhostUseMixin",
+    "RerunActions",
+    "RerunInputMixin",
+    "RerunTurnMixin",
     "GhostHotbarMixin",
     "GhostHandMixin",
     "EntityGlowMixin",

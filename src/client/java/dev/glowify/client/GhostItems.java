@@ -70,7 +70,7 @@ public final class GhostItems {
         Inventory inv = mc.player.getInventory();
         for (int i = 0; i < 9; i++) {
             int slot = (inv.getSelectedSlot() + i) % 9;
-            if (!inv.getItem(slot).isEmpty() || slots.containsKey(slot)) continue;
+            if (!inv.getItem(slot).isEmpty() || Rerun.reserved(slot) || slots.containsKey(slot)) continue;
             owner = mc.player;
             level = mc.level;
             ItemStack stack = item.getDefaultInstance();
@@ -85,6 +85,7 @@ public final class GhostItems {
 
     // Only the two renderers see these stacks. Inventory and container packets always use real items.
     public static ItemStack display(Inventory inventory, int slot, ItemStack real) {
+        real = Rerun.display(inventory, slot, real);
         if (owner == null || inventory != owner.getInventory() || !real.isEmpty()) return real;
         return slots.getOrDefault(slot, real);
     }
