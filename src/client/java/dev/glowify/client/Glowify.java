@@ -8,6 +8,7 @@ public final class Glowify implements ClientModInitializer {
     public void onInitializeClient() {
         EntityGlow.register();
         GhostItems.register();
+        NoColor.register();
         org.slf4j.LoggerFactory.getLogger("Glowify").info("Glowify client initialized");
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> EntityGlow.reset());
     }
