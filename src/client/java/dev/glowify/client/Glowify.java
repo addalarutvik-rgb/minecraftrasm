@@ -7,6 +7,7 @@ public final class Glowify implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         EntityGlow.register();
+        org.slf4j.LoggerFactory.getLogger("Glowify").info("Glowify client initialized");
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> EntityGlow.reset());
     }
 }

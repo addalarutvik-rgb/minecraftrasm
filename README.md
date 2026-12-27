@@ -1,8 +1,10 @@
 # Glowify for Fabric 1.21.11
 
-[Download Glowify 1.0.0](https://raw.githubusercontent.com/addalarutvik-rgb/minecraftrasm/main/downloads/glowify-1.0.0.jar)
+[Download Glowify 1.0.1](https://raw.githubusercontent.com/addalarutvik-rgb/minecraftrasm/main/downloads/glowify-1.0.1.jar)
 
 Remove the previous mod JAR. Put Glowify and Fabric API for Minecraft 1.21.11 in your client’s mods folder. Launch with Fabric Loader and Java 21.
+
+Run `/glow` or `/unglow` without arguments to display usage. In Lunar, check the active Fabric profile’s game log for `Glowify client initialized` at startup and `Glowify registering` after joining a world.
 
 Commands run locally and succeed silently. Rules reset on disconnect. They leave vanilla glow and server teams unchanged.
 

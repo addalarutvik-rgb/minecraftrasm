@@ -90,10 +90,21 @@ public final class EntityGlow {
         if (remove) rules.remove(selector); else rules.set(selector, color, team);
         return 1; // Successful commands stay silent.
     }
+    private static int usage(String command, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String syntax = command.equals("glow")
+            ? "/glow [only] <target> [color|team] or /glow <team> <color>. Example: /glow players red"
+            : "/unglow <target|team> or /unglow clear. Example: /unglow player Alex";
+        source.sendFeedback(Component.literal("Glowify — " + syntax));
+        return 1;
+    }
+
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {
+            org.slf4j.LoggerFactory.getLogger("Glowify").info("Glowify registering /glow and /unglow");
             for (String command : new String[]{"glow", "unglow"}) dispatcher.register(
-                literal(command).then(argument("filter", StringArgumentType.greedyString())
+                literal(command)
+                    .executes(context -> usage(command, context.getSource()))
+                    .then(argument("filter", StringArgumentType.greedyString())
                     .suggests((context, builder) -> {
                         String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
                         var options = new ArrayList<String>();
