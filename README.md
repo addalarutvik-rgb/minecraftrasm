@@ -1,6 +1,6 @@
 # Glowify for Fabric 1.21.11
 
-[Download Glowify 1.4.1](https://github.com/addalarutvik-rgb/minecraftrasm/releases/download/glowify-v1.4.1/glowify-1.4.1.jar)
+[Download Glowify 1.4.2](https://github.com/addalarutvik-rgb/minecraftrasm/releases/download/glowify-v1.4.2/glowify-1.4.2.jar)
 
 Remove the previous mod JAR. Put Glowify and Fabric API for Minecraft 1.21.11 in your client’s mods folder. Launch with Fabric Loader and Java 21.
 
