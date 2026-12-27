@@ -56,4 +56,40 @@ class ColorCollisionTest {
         }
         assertTrue(box.minX > web.maxX);
     }
+
+    @Test void raisedWoolStopsAJumpAtTheEdgeEvenAboveItsTop() {
+        AABB box = player;
+        double vy = .42;
+        for (int i = 0; i < 11; i++) {
+            var move = new Vec3(.18, vy, 0);
+            box = box.move(clip(box, move, ColorCollision.guard(box, move, web, 0)));
+            assertTrue(box.maxX <= 1 - ColorCollision.GAP + 1e-8, "tick " + i);
+            vy = (vy - .08) * .98;
+        }
+    }
+
+    @Test void raisedSideBarrierSlidesAndDoesNotBlockRetreat() {
+        var box = player.move(.175,1.25,0);
+        var move = new Vec3(.12,-.075,.05);
+        var guarded = ColorCollision.guard(box, move, web, 0);
+        var actual = clip(box,move,guarded);
+        assertEquals(0,actual.x,1e-8);
+        assertEquals(move.z,actual.z);
+        assertEquals(move.y,actual.y);
+        assertEquals(-.2,clip(box,new Vec3(-.2,0,0),guarded).x);
+        assertEquals(floor,ColorCollision.guard(box,move,floor,0));
+    }
+
+    @Test void fullSprintJumpCanClearRaisedWool() {
+        AABB box = player.move(-1.35,0,0);
+        double vx = .48, vy = .42;
+        for (int tick = 0; tick < 11; tick++) {
+            var desired = new Vec3(vx,vy,0);
+            assertEquals(desired,clip(box,desired,ColorCollision.guard(box,desired,web,0)), "tick " + tick);
+            box = box.move(desired);
+            vx = vx * .91 + .026;
+            vy = (vy - .08) * .98;
+        }
+        assertTrue(box.minX > web.maxX);
+    }
 }

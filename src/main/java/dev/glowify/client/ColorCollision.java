@@ -9,6 +9,35 @@ final class ColorCollision {
     static final double GAP = 0.025;
     private static final double EPS = 1e-8;
 
+    // A raised ledge remains a wall unless the trailing edge can clear it before descent.
+    // Never build a wall under a player already overhead: they must be able to exit.
+    static AABB guard(AABB player, Vec3 move, AABB block, double takeoff) {
+        if (block.maxY <= takeoff + GAP || block.minY > player.maxY
+                || player.minY > block.maxY + 0.6) return block;
+        double left = block.minX - GAP, right = block.maxX + GAP;
+        double front = block.minZ - GAP, back = block.maxZ + GAP;
+        if (player.maxX > left + EPS && player.minX < right - EPS
+                && player.maxZ > front + EPS && player.minZ < back - EPS) return block;
+
+        // Project normal Minecraft gravity from this tick's resolved displacement.
+        double y = player.minY, vy = move.y, distance = 0, speed = 1;
+        for (int tick = 0; tick < 20; tick++) {
+            double next = y + vy;
+            if (vy < 0 && next <= block.maxY + GAP) {
+                distance += speed * Math.max(0, (y - block.maxY - GAP) / -vy);
+                break;
+            }
+            distance += speed;
+            speed *= .98;
+            y = next;
+            vy = (vy - .08) * .98;
+        }
+        double dx = move.x * distance, dz = move.z * distance;
+        if (player.minX + dx > right || player.maxX + dx < left
+                || player.minZ + dz > back || player.maxZ + dz < front) return block;
+        return block.expandTowards(0, 1, 0);
+    }
+
     static Vec3 clip(AABB player, Vec3 move, List<AABB> hazards) {
         if (hazards.isEmpty()) return move;
         double[] lo = {player.minX, player.minY, player.minZ};

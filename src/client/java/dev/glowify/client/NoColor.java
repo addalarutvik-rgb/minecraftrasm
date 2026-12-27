@@ -18,31 +18,48 @@ import net.minecraft.world.phys.Vec3;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.*;
 
 public final class NoColor {
-    private static DyeColor active;
+    private static final Set<DyeColor> active = EnumSet.noneOf(DyeColor.class);
+    private static double takeoff = Double.NaN;
+
+    private static String selection() {
+        return active.isEmpty() ? "off" : String.join(", ", active.stream().map(DyeColor::getName).toList());
+    }
+
     private static final Map<String, DyeColor> colors = new LinkedHashMap<>();
 
     static void register() {
         for (DyeColor color : DyeColor.values()) colors.put(color.getName(), color);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> active = null);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { active.clear(); takeoff = Double.NaN; });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
             literal("nocolor").executes(ctx -> {
-                ctx.getSource().sendFeedback(Component.literal("/nocolor <color|off> — currently "
-                    + (active == null ? "off" : active.getName())));
+                ctx.getSource().sendFeedback(Component.literal("/nocolor <colors...|off> — currently "
+                    + selection()));
                 return 1;
             }).then(argument("color", StringArgumentType.greedyString()).suggests((ctx, builder) -> {
-                for (String color : colors.keySet()) if (color.startsWith(builder.getRemaining())) builder.suggest(color);
-                if ("off".startsWith(builder.getRemaining())) builder.suggest("off");
-                return builder.buildFuture();
+                String input = builder.getRemaining();
+                int split = Math.max(input.lastIndexOf(' '), input.lastIndexOf(',')) + 1;
+                var next = builder.createOffset(builder.getStart() + split);
+                for (String color : colors.keySet()) if (color.startsWith(next.getRemainingLowerCase())) next.suggest(color);
+                if (split == 0 && "off".startsWith(next.getRemainingLowerCase())) next.suggest("off");
+                return next.buildFuture();
             }).executes(ctx -> {
-                String name = StringArgumentType.getString(ctx, "color").trim().toLowerCase(Locale.ROOT)
-                    .replace(' ', '_').replace("grey", "gray");
-                if (!name.equals("off") && !colors.containsKey(name)) {
-                    ctx.getSource().sendError(Component.literal("Choose a Minecraft dye color or off."));
-                    return 0;
+                String input = StringArgumentType.getString(ctx, "color").trim().toLowerCase(Locale.ROOT)
+                    .replace("grey", "gray").replaceAll("light\\s+(blue|gray)\\b", "light_$1");
+                var requested = EnumSet.noneOf(DyeColor.class);
+                if (!input.equals("off")) {
+                    for (String name : input.split("[,\\s]+", -1)) {
+                        DyeColor dye = colors.get(name);
+                        if (dye == null) {
+                            ctx.getSource().sendError(Component.literal("Unknown color '" + name + "'. Try /nocolor blue red"));
+                            return 0;
+                        }
+                        requested.add(dye);
+                    }
                 }
-                active = colors.get(name);
-                ctx.getSource().sendFeedback(Component.literal(active == null ? "Color guard off"
-                    : "Avoiding " + name + " blocks and cobwebs. Jump before the edge."));
+                active.clear();
+                active.addAll(requested);
+                ctx.getSource().sendFeedback(Component.literal(active.isEmpty() ? "Color guard off"
+                    : "Avoiding " + selection() + " and cobwebs."));
                 return 1;
             }))));
     }
@@ -70,8 +87,10 @@ public final class NoColor {
     }
 
     public static Vec3 limit(Entity entity, Vec3 move) {
-        if (!(entity instanceof LocalPlayer player) || active == null || player != Minecraft.getInstance().player
-                || player.isSpectator() || player.isPassenger() || move.lengthSqr() == 0) return move;
+        if (!(entity instanceof LocalPlayer player) || player != Minecraft.getInstance().player
+                || player.isSpectator() || player.isPassenger()) return move;
+        if (player.onGround() || Double.isNaN(takeoff)) takeoff = player.getY();
+        if (active.isEmpty() || move.lengthSqr() == 0) return move;
         var level = player.level();
         AABB box = player.getBoundingBox();
         var hazards = new ArrayList<AABB>();
@@ -84,11 +103,11 @@ public final class NoColor {
                 continue;
             }
             String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-            if (colorOf(path, state.getMapColor(level, pos)) != active) continue;
+            if (!active.contains(colorOf(path, state.getMapColor(level, pos)))) continue;
             var shape = state.getCollisionShape(level, pos);
             if (shape.isEmpty()) shape = state.getShape(level, pos);
-            if (shape.isEmpty()) hazards.add(new AABB(pos));
-            else for (AABB part : shape.toAabbs()) hazards.add(part.move(pos));
+            if (shape.isEmpty()) hazards.add(ColorCollision.guard(box, move, new AABB(pos), takeoff));
+            else for (AABB part : shape.toAabbs()) hazards.add(ColorCollision.guard(box, move, part.move(pos), takeoff));
         }
         return ColorCollision.clip(box, move, hazards);
     }

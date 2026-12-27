@@ -1,12 +1,14 @@
 # Glowify for Fabric 1.21.11
 
-[Download Glowify 1.2.0](https://raw.githubusercontent.com/addalarutvik-rgb/minecraftrasm/main/downloads/glowify-1.2.0.jar)
+[Download Glowify 1.3.0](https://raw.githubusercontent.com/addalarutvik-rgb/minecraftrasm/main/downloads/glowify-1.3.0.jar)
 
 Remove the previous mod JAR. Put Glowify and Fabric API for Minecraft 1.21.11 in your client’s mods folder. Launch with Fabric Loader and Java 21.
 
 ## Color avoidance
 
-Use `/nocolor green` before reaching a hazard. Choose any of the 16 dye colors with Tab, including `lime`, `light_blue` and `light_gray`. Each command replaces the previous color. Run `/nocolor` to check the setting or `/nocolor off` to disable it. Disconnecting resets it.
+Use `/nocolor green` before reaching a hazard. Choose any of the 16 dye colors with Tab, including `lime`, `light_blue` and `light_gray`. Use `/nocolor blue red lime` or `/nocolor blue, red, lime` for multiple colors. Each valid list replaces the current selection. Run `/nocolor` to check the setting or `/nocolor off` to disable it. Disconnecting resets it.
+
+When you jump toward a raised forbidden block, the guard keeps a side barrier in place unless your current speed and jump arc predict that your entire hitbox will clear it. Changing direction or slowing midair can invalidate that prediction.
 
 The client keeps a 0.025-block gap around matching surfaces and cobwebs. You can slide along a wall or manually jump across hazards. For a single ground-level cobweb, try a straight sprint jump with about 1½ blocks of space between your leading edge and the web. Jump before the guard stops you. Wider or stacked webs can require a different route.
 
