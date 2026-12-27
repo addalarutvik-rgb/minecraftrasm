@@ -3,7 +3,6 @@
   "id": "glowify",
   "version": "${version}",
   "name": "Glowify",
-  "description": "Fullbright optimizer",
   "environment": "client",
   "entrypoints": {
     "client": [
