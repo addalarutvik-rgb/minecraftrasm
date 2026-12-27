@@ -3,6 +3,9 @@
   "package": "dev.glowify.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "GhostUseMixin",
+    "GhostHotbarMixin",
+    "GhostHandMixin",
     "EntityGlowMixin",
     "EntityGlowColorMixin"
   ],

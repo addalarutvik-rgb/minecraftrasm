@@ -1,8 +1,21 @@
 # Glowify for Fabric 1.21.11
 
-[Download Glowify 1.0.1](https://raw.githubusercontent.com/addalarutvik-rgb/minecraftrasm/main/downloads/glowify-1.0.1.jar)
+[Download Glowify 1.1.0](https://raw.githubusercontent.com/addalarutvik-rgb/minecraftrasm/main/downloads/glowify-1.1.0.jar)
 
 Remove the previous mod JAR. Put Glowify and Fabric API for Minecraft 1.21.11 in your client’s mods folder. Launch with Fabric Loader and Java 21.
+
+## Ghost items
+
+Use `/gi <item> [count]` with a registry ID and a count from 1 to 64 (default 1). Tab completes item IDs. Select an empty hotbar slot first, or switch to the free slot named in chat.
+
+- `/gi egg` gives a local throwable egg. Snowballs, blue eggs and brown eggs also work.
+- `/gi dirt 64` gives 64 local blocks. Right-click a block face to place one in adjacent air. Placement previews a single block, so complex structures such as doors may look incomplete.
+- `/gi minecraft:diamond_sword` shows a sword in the hotbar and first-person hand. Items without placement or throwing behavior are previews.
+- `/gi clear` removes all ghost stacks, projectiles and placed blocks. Death, world changes and disconnects also clear them.
+
+Ghosts are visible only to you. They don't enter inventory screens or grant server items. A real item entering the slot takes priority. Server updates can undo ghost placements. Don't rely on ghost blocks to prevent falls.
+
+## Glow commands
 
 Run `/glow` or `/unglow` without arguments to display usage. In Lunar, check the active Fabric profile’s game log for `Glowify client initialized` at startup and `Glowify registering` after joining a world.
 
