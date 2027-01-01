@@ -1,6 +1,6 @@
 # Glowify for Fabric 1.21.11
 
-[Download Glowify 1.6.0](https://github.com/addalarutvik-rgb/minecraftrasm/releases/download/glowify-v1.6.0/glowify-1.6.0.jar)
+[Download Glowify 1.7.0](https://github.com/addalarutvik-rgb/minecraftrasm/releases/download/glowify-v1.7.0/glowify-1.7.0.jar)
 
 Remove the previous mod JAR. Put Glowify and Fabric API for Minecraft 1.21.11 in your client’s mods folder. Launch with Fabric Loader and Java 21.
 
@@ -17,7 +17,7 @@ Practice uses Minecraft player movement with Survival abilities. Your real game 
 
 ### Saved reruns
 
-Run `/rerun macro`, then right-click the magma cream to start practice. Right-click the same control again to save a timestamped recording without playing it. The regular `/rerun` slimeball still replays immediately. Both modes show the ghost’s XYZ at the top of your screen. The runtime counter is cosmetic. Mouse turns update independently of the counter.
+Run `/rerun macro`, then right-click the magma cream to start practice. Right-click the same control again to save a timestamped recording without playing it. The regular `/rerun` slimeball still replays immediately. Both modes show the ghost’s XYZ to three decimal places and yaw and pitch to one decimal place during practice only. Open `/rerun menu` → **Ghost HUD**, enter a color such as `#00FFFF`, and choose **Move HUD**. Click or drag the sample into place, release, then choose **Save**. Settings persist between sessions. The runtime counter is cosmetic. Mouse turns update independently of the counter.
 
 Run `/rerun menu` to browse your recordings. **Edit** changes the name, **Delete** asks for confirmation and **Play** repeats the saved inputs from your current position with the recorded viewing angles. You stay in the current world. Check your hotbar and surroundings before playback because recorded attacks and item uses are real during replay. Use `/rerun cancel` to interrupt playback.
 

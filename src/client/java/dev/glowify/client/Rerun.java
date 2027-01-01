@@ -4,7 +4,7 @@ import dev.glowify.client.MacroStore.Frame;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
+import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.resources.Identifier;
@@ -27,7 +27,10 @@ public final class Rerun {
     private enum Mode { OFF, READY, RECORD, PLAY, LAND }
     static final MacroStore macros = new MacroStore(FabricLoader.getInstance().getConfigDir().resolve("glowify/reruns"));
     private static boolean menuPending;
-    private static String coordinates = "";
+    static final Path HUD_FILE = FabricLoader.getInstance().getConfigDir().resolve("glowify/ghost-hud.properties");
+    static GhostHud hud = GhostHud.load(HUD_FILE);
+    private static String coordinates = "", angles = "";
+    private static float lastYaw, lastPitch;
     private static final RerunTape<Frame> frames = new RerunTape<>();
     private static Mode mode = Mode.OFF;
     private static LocalPlayer body;
@@ -60,8 +63,15 @@ public final class Rerun {
             }))));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("glowify", "practice_xyz"), (graphics, delta) -> {
             Minecraft mc = Minecraft.getInstance();
-            if (recording() && !mc.options.hideGui)
-                graphics.drawCenteredString(mc.font, coordinates, graphics.guiWidth() / 2, 9, 0xFF83F5D1);
+            if (!recording() || ghost == null || ghost.isRemoved() || mc.getCameraEntity() != ghost
+                    || mc.options.hideGui || mc.screen != null) return;
+            float yaw = ghost.getYRot(), pitch = ghost.getXRot();
+            if (angles.isEmpty() || yaw != lastYaw || pitch != lastPitch) {
+                angles = GhostHud.angles(yaw, pitch);
+                lastYaw = yaw;
+                lastPitch = pitch;
+            }
+            GhostHudScreen.drawHud(graphics, mc.font, hud, coordinates, angles);
         });
         ClientTickEvents.START_CLIENT_TICK.register(Rerun::start);
         ClientTickEvents.END_CLIENT_TICK.register(Rerun::end);
@@ -178,8 +188,7 @@ public final class Rerun {
     }
 
     private static void updateCoordinates() {
-        coordinates = String.format(Locale.ROOT, "Ghost   X %.2f   Y %.2f   Z %.2f",
-            ghost.getX(), ghost.getY(), ghost.getZ());
+        coordinates = GhostHud.xyz(ghost.getX(), ghost.getY(), ghost.getZ());
     }
 
     static boolean playSaved(Minecraft mc, MacroStore.Entry entry) throws IOException {

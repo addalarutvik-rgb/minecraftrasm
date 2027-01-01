@@ -86,7 +86,8 @@ final class RerunMenu extends Screen {
         int bottom = top + rows * 30 + 6;
         button("<", left, bottom, 32, () -> { page--; change(View.LIST); }).active = page > 0;
         button(">", left + span - 32, bottom, 32, () -> { page++; change(View.LIST); }).active = (page+1)*rows < entries.size();
-        button("Done", center - 48, bottom, 96, this::onClose);
+        button("Ghost HUD", center - 92, bottom, 96, () -> minecraft.setScreen(new GhostHudScreen(this)));
+        button("Done", center + 8, bottom, 84, this::onClose);
     }
 
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
