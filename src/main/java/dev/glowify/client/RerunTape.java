@@ -10,6 +10,7 @@ final class RerunTape<T> {
     private int cursor, airborne;
 
     void add(T frame) { frames.add(frame); }
+    List<T> snapshot() { return List.copyOf(frames); }
     int size() { return frames.size(); }
     boolean updateTimer() { return !frames.isEmpty() && size() % 20 == 0; }
     T next() { return cursor < size() ? frames.get(cursor++) : null; }

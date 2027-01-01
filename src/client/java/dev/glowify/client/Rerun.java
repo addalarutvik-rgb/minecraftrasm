@@ -1,5 +1,13 @@
 package dev.glowify.client;
 
+import dev.glowify.client.MacroStore.Frame;
+import java.io.IOException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.resources.Identifier;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -17,8 +25,9 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.lit
 
 public final class Rerun {
     private enum Mode { OFF, READY, RECORD, PLAY, LAND }
-    private record Frame(Input keys, float yaw, float pitch, boolean sprint, int slot,
-                         boolean attack, boolean mine, boolean use, boolean hold) {}
+    static final MacroStore macros = new MacroStore(FabricLoader.getInstance().getConfigDir().resolve("glowify/reruns"));
+    private static boolean menuPending;
+    private static String coordinates = "";
     private static final RerunTape<Frame> frames = new RerunTape<>();
     private static Mode mode = Mode.OFF;
     private static LocalPlayer body;
@@ -32,14 +41,28 @@ public final class Rerun {
 
     static void register() {
         ClientCommandRegistrationCallback.EVENT.register((d, access) -> d.register(literal("rerun")
-            .executes(c -> arm(Minecraft.getInstance()))
+            .executes(c -> arm(Minecraft.getInstance(), Items.SLIME_BALL))
+            .then(literal("macro").executes(c -> arm(Minecraft.getInstance(), Items.MAGMA_CREAM)))
+            .then(literal("menu").executes(c -> {
+                if (recording() || playing()) {
+                    c.getSource().sendError(Component.literal("Finish the run or use /rerun cancel first."));
+                    return 0;
+                }
+                menuPending = true;
+                return 1;
+            }))
             .then(literal("cancel").executes(c -> {
                 Minecraft mc = Minecraft.getInstance();
                 boolean keep = recording();
                 reset(mc, keep);
-                message(mc, keep ? "Recording cancelled. Slimeball ready." : "Rerun cleared.");
+                message(mc, keep ? "Recording cancelled. Right-click to retry." : "Rerun cleared.");
                 return 1;
             }))));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("glowify", "practice_xyz"), (graphics, delta) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (recording() && !mc.options.hideGui)
+                graphics.drawCenteredString(mc.font, coordinates, graphics.guiWidth() / 2, 9, 0xFF83F5D1);
+        });
         ClientTickEvents.START_CLIENT_TICK.register(Rerun::start);
         ClientTickEvents.END_CLIENT_TICK.register(Rerun::end);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> reset(mc, false));
@@ -49,10 +72,15 @@ public final class Rerun {
         mc.gui.setOverlayMessage(Component.literal(text), false);
     }
 
-    private static int arm(Minecraft mc) {
+    private static int arm(Minecraft mc, net.minecraft.world.item.Item item) {
         if (mc.player == null || mc.level == null) return 0;
+        if (mode == Mode.READY) {
+            token = new ItemStack(item);
+            message(mc, "Right-click " + token.getHoverName().getString() + " in slot " + (slot + 1));
+            return 1;
+        }
         if (mode != Mode.OFF) {
-            message(mc, "Rerun already active. Slimeball in slot " + (slot + 1));
+            message(mc, "Rerun active. Finish or cancel it first.");
             return 1;
         }
         Inventory inv = mc.player.getInventory();
@@ -61,17 +89,17 @@ public final class Rerun {
             if (!GhostItems.display(inv, index, inv.getItem(index)).isEmpty()) continue;
             body = mc.player;
             world = mc.level;
-            token = new ItemStack(Items.SLIME_BALL);
+            token = new ItemStack(item);
             slot = index;
             mode = Mode.READY;
-            message(mc, "Right-click the slimeball in slot " + (slot + 1) + " to record.");
+            message(mc, "Right-click " + token.getHoverName().getString() + " in slot " + (slot + 1) + " to record.");
             return 1;
         }
         message(mc, "Free a hotbar slot for /rerun.");
         return 0;
     }
 
-    static boolean reserved(int index) { return mode != Mode.OFF && slot == index; }
+    static boolean reserved(int index) { return token != null && slot == index; }
 
     static ItemStack display(Inventory inv, int index, ItemStack real) {
         return reserved(index) && real.isEmpty() && (inv == body.getInventory()
@@ -106,6 +134,19 @@ public final class Rerun {
         }
         latch = true;
         if (recording()) {
+            if (token.is(Items.MAGMA_CREAM)) {
+                if (frames.size() == 0) return true;
+                try {
+                    String name = LocalDateTime.now().format(DateTimeFormatter.ofPattern("'Run 'yyyy-MM-dd HH:mm:ss"));
+                    macros.save(name, frames.snapshot());
+                    reset(mc, false);
+                    message(mc, "Saved " + name + " — /rerun menu");
+                } catch (IOException ex) {
+                    System.getLogger("Glowify").log(System.Logger.Level.ERROR, "Cannot save recording", ex);
+                    message(mc, "Save failed. Recording continues. Right-click to retry.");
+                }
+                return true;
+            }
             removePracticePlayer(mc);
             mode = Mode.PLAY;
             message(mc, "Replaying " + frames.size() + " ticks");
@@ -119,6 +160,7 @@ public final class Rerun {
             world.addEntity(ghost);
             mode = Mode.RECORD;
             mc.setCameraEntity(ghost);
+            updateCoordinates();
             message(mc, "Runtime: 0");
         } else message(mc, "Stand still on a block to start recording.");
         return true;
@@ -135,11 +177,34 @@ public final class Rerun {
         return physical;
     }
 
+    private static void updateCoordinates() {
+        coordinates = String.format(Locale.ROOT, "Ghost   X %.2f   Y %.2f   Z %.2f",
+            ghost.getX(), ghost.getY(), ghost.getZ());
+    }
+
+    static boolean playSaved(Minecraft mc, MacroStore.Entry entry) throws IOException {
+        if (mc.player == null || mc.level == null || !mc.player.isAlive() || mc.player.isPassenger()
+                || mc.player.isUsingItem() || playing() || recording()) return false;
+        var saved = macros.read(entry.id());
+        reset(mc, false);
+        body = mc.player;
+        world = mc.level;
+        slot = -1;
+        saved.forEach(frames::add);
+        mode = Mode.PLAY;
+        message(mc, "Playing " + entry.name());
+        return true;
+    }
+
     private static void start(Minecraft mc) {
+        if (menuPending && mc.screen == null) {
+            menuPending = false;
+            if (mc.player != null && !recording() && !playing()) mc.setScreen(new RerunMenu());
+        }
         if (!mc.options.keyUse.isDown()) latch = false;
         if (mode == Mode.OFF) return;
         if (mc.player != body || world != mc.level || !body.isAlive() || body.isPassenger()
-                || !body.getInventory().getItem(slot).isEmpty()) {
+                || (token != null && !body.getInventory().getItem(slot).isEmpty())) {
             reset(mc, false);
             return;
         }
@@ -172,7 +237,7 @@ public final class Rerun {
     static boolean recordTick(PracticePlayer player) {
         if (!recording() || ghost != player) return false;
         Minecraft mc = Minecraft.getInstance();
-        if (frames.size() >= 72000) {
+        if (frames.size() >= MacroStore.MAX_TICKS) {
             reset(mc, true);
             message(mc, "Recording cancelled at the one-hour limit.");
             return false;
@@ -195,13 +260,14 @@ public final class Rerun {
 
     private static void end(Minecraft mc) {
         if (mc.isPaused()) return;
+        if (recording()) updateCoordinates();
         if (playing()) {
             current = null;
             var result = frames.finishTick(body.onGround());
             if (result != RerunTape.Result.RUNNING) {
                 boolean landed = result == RerunTape.Result.LANDED;
-                reset(mc, !landed);
-                message(mc, landed ? "Rerun complete." : "Landing timed out. Slimeball ready.");
+                reset(mc, !landed && token != null);
+                message(mc, landed ? "Rerun complete." : "Landing timed out.");
             }
         }
     }
@@ -220,6 +286,7 @@ public final class Rerun {
         }
         removePracticePlayer(mc);
         current = null;
+        menuPending = false;
         frames.clear();
         use = attack = false;
         mode = keep ? Mode.READY : Mode.OFF;

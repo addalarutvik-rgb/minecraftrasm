@@ -1,6 +1,6 @@
 # Glowify for Fabric 1.21.11
 
-[Download Glowify 1.5.0](https://github.com/addalarutvik-rgb/minecraftrasm/releases/download/glowify-v1.5.0/glowify-1.5.0.jar)
+[Download Glowify 1.6.0](https://github.com/addalarutvik-rgb/minecraftrasm/releases/download/glowify-v1.6.0/glowify-1.6.0.jar)
 
 Remove the previous mod JAR. Put Glowify and Fabric API for Minecraft 1.21.11 in your client’s mods folder. Launch with Fabric Loader and Java 21.
 
@@ -14,6 +14,14 @@ Remove the previous mod JAR. Put Glowify and Fabric API for Minecraft 1.21.11 in
 `/rerun cancel` during recording restores your view and keeps the slimeball. Run it while idle to remove the control. During playback it aborts and removes the control immediately. Death, changing worlds, disconnecting or a real item filling the slot also clears the run.
 
 Practice uses Minecraft player movement with Survival abilities. Your real game mode stays unchanged. Fluids, unusual surfaces, effects and server corrections can change the outcome. Playback uses the current world and hotbar. Inventory screens and chat are outside the recording. Recordings last up to one hour.
+
+### Saved reruns
+
+Run `/rerun macro`, then right-click the magma cream to start practice. Right-click the same control again to save a timestamped recording without playing it. The regular `/rerun` slimeball still replays immediately. Both modes show the ghost’s XYZ at the top of your screen. The runtime counter is cosmetic. Mouse turns update independently of the counter.
+
+Run `/rerun menu` to browse your recordings. **Edit** changes the name, **Delete** asks for confirmation and **Play** repeats the saved inputs from your current position with the recorded viewing angles. You stay in the current world. Check your hotbar and surroundings before playback because recorded attacks and item uses are real during replay. Use `/rerun cancel` to interrupt playback.
+
+Recordings are stored locally in `config/glowify/reruns` under the active game directory. Each file contains inputs and viewing angles, without starting coordinates or server information.
 
 ## Color avoidance
 

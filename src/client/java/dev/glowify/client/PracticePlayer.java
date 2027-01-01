@@ -30,6 +30,10 @@ final class PracticePlayer extends AbstractClientPlayer {
         setOnGround(true);
     }
 
+    // Match the first-person camera. Head animation only updates at 20 Hz.
+    @Override public float getViewYRot(float partialTick) { return getYRot(); }
+    @Override public float getViewXRot(float partialTick) { return getXRot(); }
+
     @Override public GameType gameMode() { return GameType.SURVIVAL; }
     @Override public PlayerSkin getSkin() { return original.getSkin(); }
     @Override public boolean isEffectiveAi() { return true; }

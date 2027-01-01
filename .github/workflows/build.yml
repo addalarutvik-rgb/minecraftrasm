@@ -16,11 +16,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: glowify
-          path: build/libs/glowify-1.5.0.jar
+          path: build/libs/glowify-1.6.0.jar
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Glowify 1.5.0 with Survival practice player'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Glowify 1.6.0 with saved reruns'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -33,10 +33,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          jar tf glowify-1.5.0.jar | grep -Fx dev/glowify/client/Rerun.class
-          jar tf glowify-1.5.0.jar | grep -Fx dev/glowify/client/PracticePlayer.class
-          unzip -p glowify-1.5.0.jar fabric.mod.json | jq -e '.name == "Glowify" and (has("description") | not)'
-          sha256sum glowify-1.5.0.jar > SHA256SUMS
-          gh release create glowify-v1.5.0 glowify-1.5.0.jar SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Glowify 1.5.0 for Fabric 1.21.11" --notes "Rerun now uses a separate client-side Survival player during recording."
-          gh release download glowify-v1.5.0 --repo "$GITHUB_REPOSITORY" -p glowify-1.5.0.jar -D verify
+          jar tf glowify-1.6.0.jar | grep -Fx dev/glowify/client/Rerun.class
+          jar tf glowify-1.6.0.jar | grep -Fx dev/glowify/client/PracticePlayer.class
+          jar tf glowify-1.6.0.jar | grep -Fx dev/glowify/client/RerunMenu.class
+          jar tf glowify-1.6.0.jar | grep -Fx dev/glowify/client/MacroStore.class
+          unzip -p glowify-1.6.0.jar fabric.mod.json | jq -e '.name == "Glowify" and (has("description") | not)'
+          sha256sum glowify-1.6.0.jar > SHA256SUMS
+          gh release create glowify-v1.6.0 glowify-1.6.0.jar SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Glowify 1.6.0 for Fabric 1.21.11" --notes "Adds saved reruns, live practice coordinates and smoother ghost camera turns."
+          gh release download glowify-v1.6.0 --repo "$GITHUB_REPOSITORY" -p glowify-1.6.0.jar -D verify
           (cd verify && sha256sum -c ../SHA256SUMS)

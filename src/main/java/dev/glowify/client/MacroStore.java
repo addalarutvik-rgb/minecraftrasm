@@ -1,0 +1,105 @@
+package dev.glowify.client;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.world.entity.player.Input;
+
+/** One file per recording. Display names never form part of the file path. */
+final class MacroStore {
+    record Frame(Input keys, float yaw, float pitch, boolean sprint, int slot,
+                 boolean attack, boolean mine, boolean use, boolean hold) {}
+    record Entry(UUID id, String name, long created, int ticks) {}
+    private static final int FORMAT = 0x47520101;
+    static final int MAX_TICKS = 72000;
+    private final Path root;
+
+    MacroStore(Path root) { this.root = root; }
+    private Path file(UUID id) { return root.resolve(id + ".rerun"); }
+
+    List<Entry> list() throws IOException {
+        List<Entry> entries = new ArrayList<>();
+        if (!Files.exists(root)) return entries;
+        try (var paths = Files.newDirectoryStream(root, "*.rerun")) {
+            for (Path path : paths) {
+                try (var in = open(path)) {
+                    String filename = path.getFileName().toString();
+                    entries.add(header(UUID.fromString(filename.substring(0, filename.length()-6)), in));
+                } catch (IOException | IllegalArgumentException badFile) {
+                    System.getLogger("Glowify").log(System.Logger.Level.WARNING, "Skipping invalid rerun " + path, badFile);
+                }
+            }
+        }
+        entries.sort(Comparator.comparingLong(Entry::created).reversed());
+        return entries;
+    }
+
+    private DataInputStream open(Path path) throws IOException {
+        return new DataInputStream(new BufferedInputStream(Files.newInputStream(path)));
+    }
+
+    private Entry header(UUID id, DataInputStream in) throws IOException {
+        if (in.readInt() != FORMAT) throw new IOException("Unknown rerun format");
+        Entry e = new Entry(id, in.readUTF(), in.readLong(), in.readInt());
+        if (e.name().isBlank() || e.name().length() > 40 || e.ticks() < 1 || e.ticks() > MAX_TICKS)
+            throw new IOException("Invalid rerun");
+        return e;
+    }
+
+    List<Frame> read(UUID id) throws IOException {
+        try (var in = open(file(id))) {
+            Entry e = header(id, in);
+            var frames = new ArrayList<Frame>(e.ticks());
+            for (int i = 0; i < e.ticks(); i++) {
+                int b = in.readUnsignedShort();
+                float yaw = in.readFloat(), pitch = in.readFloat();
+                int slot = in.readUnsignedByte();
+                if (slot > 8 || !Float.isFinite(yaw) || !Float.isFinite(pitch) || Math.abs(pitch) > 90 || b > 4095)
+                    throw new IOException("Invalid rerun frame");
+                Input keys = new Input((b&1)!=0, (b&2)!=0, (b&4)!=0, (b&8)!=0, (b&16)!=0, (b&32)!=0, (b&64)!=0);
+                frames.add(new Frame(keys, yaw, pitch, (b&128)!=0, slot, (b&256)!=0, (b&512)!=0, (b&1024)!=0, (b&2048)!=0));
+            }
+            return frames;
+        }
+    }
+
+    Entry save(String name, List<Frame> frames) throws IOException {
+        return write(new Entry(UUID.randomUUID(), name.strip(), System.currentTimeMillis(), frames.size()), frames);
+    }
+
+    void rename(Entry e, String name) throws IOException {
+        write(new Entry(e.id(), name.strip(), e.created(), e.ticks()), read(e.id()));
+    }
+
+    void delete(Entry e) throws IOException { Files.delete(file(e.id())); }
+
+    private Entry write(Entry e, List<Frame> frames) throws IOException {
+        if (e.name().isBlank() || e.name().length() > 40 || frames.isEmpty() || frames.size() > MAX_TICKS
+                || frames.size() != e.ticks()) throw new IOException("Invalid rerun");
+        Files.createDirectories(root);
+        Path tmp = Files.createTempFile(root, "save-", ".tmp");
+        try {
+            try (var out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))) {
+                out.writeInt(FORMAT);
+                out.writeUTF(e.name());
+                out.writeLong(e.created());
+                out.writeInt(e.ticks());
+                for (Frame f : frames) {
+                    Input k = f.keys();
+                    out.writeShort((k.forward()?1:0) | (k.backward()?2:0) | (k.left()?4:0) | (k.right()?8:0)
+                        | (k.jump()?16:0) | (k.shift()?32:0) | (k.sprint()?64:0) | (f.sprint()?128:0)
+                        | (f.attack()?256:0) | (f.mine()?512:0) | (f.use()?1024:0) | (f.hold()?2048:0));
+                    out.writeFloat(f.yaw());
+                    out.writeFloat(f.pitch());
+                    out.writeByte(f.slot());
+                }
+            }
+            try {
+                Files.move(tmp, file(e.id()), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(tmp, file(e.id()), StandardCopyOption.REPLACE_EXISTING);
+            }
+            return e;
+        } finally { Files.deleteIfExists(tmp); }
+    }
+}
