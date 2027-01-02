@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.resources.Identifier;
+import net.minecraft.core.BlockPos;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -41,6 +42,10 @@ public final class Rerun {
     private static int slot;
     private static boolean latch, attack, use, dispatching;
     private static Frame current;
+    private static final PracticeBlocks practice = new PracticeBlocks();
+    private static MacroStore.Place placement;
+    private static int placementSlot, skipped;
+    private static BlockPos startBlock;
 
     static void register() {
         FabricLoader.getInstance().getModContainer("glowify").ifPresent(mod -> {
@@ -121,6 +126,9 @@ public final class Rerun {
     static boolean reserved(int index) { return token != null && slot == index; }
 
     static ItemStack display(Inventory inv, int index, ItemStack real) {
+        if (recording() && index >= 0 && index < 9 && !reserved(index)
+                && (inv == body.getInventory() || inv == ghost.getInventory()))
+            return practice.stack(body, index);
         return reserved(index) && real.isEmpty() && (inv == body.getInventory()
             || ghost != null && inv == ghost.getInventory()) ? token : real;
     }
@@ -148,7 +156,15 @@ public final class Rerun {
         if (playing()) return true;
         if (body == null || body != mc.player) return false;
         if (body.getInventory().getSelectedSlot() != slot) {
-            if (recording()) use = true;
+            if (recording()) {
+                int selected = body.getInventory().getSelectedSlot();
+                if (practice.isBlock(body, selected)) {
+                    if (placement == null) {
+                        placementSlot = selected;
+                        placement = practice.preview(world, body, ghost, selected, startBlock);
+                    }
+                } else use = true;
+            }
             return recording();
         }
         latch = true;
@@ -172,6 +188,7 @@ public final class Rerun {
         } else if (body.onGround() && !body.isPassenger() && !body.isUsingItem()
                    && body.getDeltaMovement().horizontalDistanceSqr() < .001) {
             origin = body.position();
+            startBlock = body.blockPosition();
             body.xxa = body.zza = 0;
             body.setJumping(false);
             ghost = new PracticePlayer(world, body);
@@ -187,7 +204,7 @@ public final class Rerun {
 
     private static void mirror() {
         for (int i = 0; i < 9; i++)
-            ghost.getInventory().setItem(i, body.getInventory().getItem(i).copy());
+            ghost.getInventory().setItem(i, practice.stack(body, i).copy());
         ghost.getInventory().setSelectedSlot(body.getInventory().getSelectedSlot());
     }
 
@@ -208,6 +225,7 @@ public final class Rerun {
         body = mc.player;
         world = mc.level;
         slot = -1;
+        startBlock = body.blockPosition();
         saved.forEach(frames::add);
         mode = Mode.PLAY;
         message(mc, "Playing " + entry.name());
@@ -266,7 +284,9 @@ public final class Rerun {
             var actions = (dev.glowify.client.mixin.RerunActions) mc;
             if (current.attack()) actions.glowify$attack();
             actions.glowify$mine(current.mine());
-            if (current.use()) actions.glowify$use();
+            if (current.place() != null) {
+                if (!PracticeBlocks.replay(mc, body, startBlock, current.slot(), current.place())) skipped++;
+            } else if (current.use()) actions.glowify$use();
         } finally { dispatching = false; }
     }
 
@@ -285,9 +305,11 @@ public final class Rerun {
             keys && k.keyLeft.isDown(), keys && k.keyRight.isDown(), keys && k.keyJump.isDown(),
             keys && k.keyShift.isDown(), keys && k.keySprint.isDown());
         boolean sprint = in.forward() && !in.shift() && (in.sprint() || ghost.isSprinting());
+        int selected = placement == null ? body.getInventory().getSelectedSlot() : placementSlot;
         frames.add(new Frame(in, ghost.getYRot(), ghost.getXRot(), sprint,
-            body.getInventory().getSelectedSlot(), attack, keys && k.keyAttack.isDown(), use,
-            keys && !latch && k.keyUse.isDown()));
+            selected, attack, keys && k.keyAttack.isDown(), placement == null && use,
+            keys && !latch && k.keyUse.isDown(), placement));
+        placement = null;
         attack = use = false;
         mirror();
         ghost.drive(in, sprint);
@@ -303,14 +325,18 @@ public final class Rerun {
             var result = frames.finishTick(body.onGround());
             if (result != RerunTape.Result.RUNNING) {
                 boolean landed = result == RerunTape.Result.LANDED;
+                String summary = landed ? "Rerun complete." : "Landing timed out.";
+                if (skipped > 0) summary += " Skipped placements: " + skipped;
                 reset(mc, !landed && token != null);
-                message(mc, landed ? "Rerun complete." : "Landing timed out.");
+                message(mc, summary);
             }
         }
     }
 
     private static void removePracticePlayer(Minecraft mc) {
         if (ghost == null) return;
+        practice.clear(world);
+        placement = null;
         if (mc.getCameraEntity() == ghost) mc.setCameraEntity(mc.player);
         if (!ghost.isRemoved()) ghost.discard();
         ghost = null;
@@ -325,6 +351,7 @@ public final class Rerun {
         current = null;
         menuPending = false;
         frames.clear();
+        skipped = 0;
         use = attack = false;
         mode = keep ? Mode.READY : Mode.OFF;
         if (!keep) { body = null; world = null; token = null; }

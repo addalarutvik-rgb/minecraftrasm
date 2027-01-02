@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MacroStoreTest {
     @TempDir Path dir;
     private static MacroStore.Frame sample(boolean a) {
-        return new MacroStore.Frame(new Input(a,!a,a,!a,a,!a,a), 385.125f, -61.75f, !a, a ? 0 : 8, a,!a,a,!a);
+        return new MacroStore.Frame(new Input(a,!a,a,!a,a,!a,a), 385.125f, -61.75f, !a, a ? 0 : 8, a,!a,a,!a, null);
     }
 
     @Test void preservesEveryInputAcrossRestartEditAndDelete() throws IOException {
@@ -69,5 +69,17 @@ class MacroStoreTest {
             assertEquals(1, next.size());
         }
         assertEquals(1,store.list().size());
+    }
+
+    @Test void threePlacementsKeepTimingFacesAndSourceAcrossRename() throws IOException {
+        var store = new MacroStore(dir);
+        var frames = new java.util.ArrayList<MacroStore.Frame>();
+        for (int i = 0; i < 12; i++) {
+            var hit = i % 4 == 0 ? new MacroStore.Place("minecraft:dirt", i != 8, -i, -1, 3, "UP", .25, 1, .75) : null;
+            frames.add(new MacroStore.Frame(Input.EMPTY, 90, 45, true, 3, false, false, false, false, hit));
+        }
+        var entry = store.save("Bridge", frames);
+        store.rename(entry, "Bridge 2");
+        assertEquals(frames, new MacroStore(dir).read(entry.id()));
     }
 }

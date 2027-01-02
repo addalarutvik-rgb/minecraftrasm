@@ -16,6 +16,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -25,7 +26,7 @@ import net.minecraft.world.phys.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.*;
 
 public final class GhostItems {
-    private record Placement(BlockState before, BlockState placed) {}
+    record Placement(BlockState before, BlockState placed) {}
     private static final Map<BlockPos, Placement> blocks = new HashMap<>();
     private static final Map<Integer, ItemStack> slots = new HashMap<>();
     private static final List<ThrowableItemProjectile> shots = new ArrayList<>();
@@ -85,9 +86,14 @@ public final class GhostItems {
 
     // Only the two renderers see these stacks. Inventory and container packets always use real items.
     public static ItemStack display(Inventory inventory, int slot, ItemStack real) {
-        real = Rerun.display(inventory, slot, real);
-        if (owner == null || inventory != owner.getInventory() || !real.isEmpty()) return real;
-        return slots.getOrDefault(slot, real);
+        if (owner != null && inventory == owner.getInventory() && real.isEmpty())
+            real = slots.getOrDefault(slot, real);
+        return Rerun.display(inventory, slot, real);
+    }
+
+    static ItemStack virtual(LocalPlayer player, int slot) {
+        if (player != owner || !player.getInventory().getItem(slot).isEmpty()) return ItemStack.EMPTY;
+        return slots.getOrDefault(slot, ItemStack.EMPTY);
     }
 
     private static void tick(Minecraft mc) {
@@ -105,14 +111,18 @@ public final class GhostItems {
             || level.getBlockState(e.getKey()) != e.getValue().placed());
     }
 
-    private static void clear() {
-        if (level != null) blocks.forEach((pos, p) -> {
+    static void restore(ClientLevel level, Map<BlockPos, Placement> changes) {
+        if (level != null) changes.forEach((pos, p) -> {
             if (level.hasChunkAt(pos) && level.getBlockState(pos) == p.placed())
                 level.setBlock(pos, p.before(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         });
+        changes.clear();
+    }
+
+    private static void clear() {
+        restore(level, blocks);
         shots.forEach(shot -> { if (!shot.isRemoved()) shot.discard(); });
         shots.clear();
-        blocks.clear();
         slots.clear();
         owner = null;
         level = null;
@@ -126,9 +136,9 @@ public final class GhostItems {
         int slot = inventory.getSelectedSlot();
         ItemStack stack = slots.get(slot);
         if (stack == null || !inventory.getItem(slot).isEmpty()) return false;
-        if (stack.getItem() instanceof BlockItem block) {
+        if (stack.getItem() instanceof BlockItem) {
             if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
-                || !place(block, stack, hit)) return true;
+                || !place(level, owner, stack, hit, blocks)) return true;
         } else if (stack.is(Items.EGG) || stack.is(Items.BLUE_EGG) || stack.is(Items.BROWN_EGG)
                 || stack.is(Items.SNOWBALL)) {
             launch(stack);
@@ -144,7 +154,18 @@ public final class GhostItems {
         return true;
     }
 
-    private static boolean place(BlockItem item, ItemStack stack, BlockHitResult hit) {
+    static boolean replay(LocalPlayer player, int slot, BlockHitResult hit) {
+        ItemStack stack = virtual(player, slot);
+        if (stack.isEmpty() || !place(level, player, stack, hit, blocks)) return false;
+        stack.shrink(1);
+        if (stack.isEmpty()) slots.remove(slot);
+        player.swing(InteractionHand.MAIN_HAND, true);
+        return true;
+    }
+
+    static boolean place(ClientLevel level, Player owner, ItemStack stack, BlockHitResult hit,
+                         Map<BlockPos, Placement> blocks) {
+        if (!(stack.getItem() instanceof BlockItem item)) return false;
         var context = new BlockPlaceContext(owner, InteractionHand.MAIN_HAND, stack, hit);
         BlockPos pos = context.getClickedPos().immutable();
         if (!level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos)) return false;
