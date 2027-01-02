@@ -24,7 +24,9 @@ public abstract class GhostUseMixin {
         while (options.keyDrop.consumeClick()) {}
         while (options.keySwapOffhand.consumeClick()) {}
         while (options.keyPickItem.consumeClick()) {}
-        while (options.keyInventory.consumeClick()) {}
+        if (Rerun.playing()) {
+            while (options.keyInventory.consumeClick()) {}
+        }
     }
 
     @WrapOperation(method = "handleKeybinds", at = @At(value = "INVOKE",

@@ -1,6 +1,6 @@
 # Glowify for Fabric 1.21.11
 
-[Download Glowify 1.7.0](https://github.com/addalarutvik-rgb/minecraftrasm/releases/download/glowify-v1.7.0/glowify-1.7.0.jar)
+[Download Glowify 1.8.0](https://github.com/addalarutvik-rgb/minecraftrasm/releases/download/glowify-v1.8.0/glowify-1.8.0.jar)
 
 Remove the previous mod JAR. Put Glowify and Fabric API for Minecraft 1.21.11 in your client’s mods folder. Launch with Fabric Loader and Java 21.
 
@@ -11,7 +11,9 @@ Remove the previous mod JAR. Put Glowify and Fabric API for Minecraft 1.21.11 in
 3. Move, look, jump, sprint and sneak. You can select another slot for attack or use actions. Practicing leaves world blocks unchanged. During playback those actions can actually use items or break blocks.
 4. Select the slimeball and right-click again to return to the original view and replay. When the last frame finishes, the control stays until you land. A 30-second landing timeout leaves it available for another attempt.
 
-`/rerun cancel` during recording restores your view and keeps the slimeball. Run it while idle to remove the control. During playback it aborts and removes the control immediately. Death, changing worlds, disconnecting or a real item filling the slot also clears the run.
+`/rerun cancel` during recording restores your view and keeps the slimeball. Run it while idle to remove the control. During playback it aborts and removes the control immediately. Death, changing worlds or disconnecting also clears the active run.
+
+Press your normal inventory key (default **E**) during practice to manage your real inventory. Inventory changes are immediate and are not repeated by playback. If you fill the control’s slot, it moves to another empty slot. If the entire hotbar is full, free a slot to get the control back.
 
 Practice uses Minecraft player movement with Survival abilities. Your real game mode stays unchanged. Fluids, unusual surfaces, effects and server corrections can change the outcome. Playback uses the current world and hotbar. Inventory screens and chat are outside the recording. Recordings last up to one hour.
 
@@ -22,6 +24,8 @@ Run `/rerun macro`, then right-click the magma cream to start practice. Right-cl
 Run `/rerun menu` to browse your recordings. **Edit** changes the name, **Delete** asks for confirmation and **Play** repeats the saved inputs from your current position with the recorded viewing angles. You stay in the current world. Check your hotbar and surroundings before playback because recorded attacks and item uses are real during replay. Use `/rerun cancel` to interrupt playback.
 
 Recordings are stored locally in `config/glowify/reruns` under the active game directory. Each file contains inputs and viewing angles, without starting coordinates or server information.
+
+To upgrade, replace only the mod JAR. Saved runs use the same folder across releases. Each version makes one local ZIP snapshot in `config/glowify/rerun-backups` on its first startup with existing runs. Deleted runs may remain in earlier snapshots. To recover a run, close Minecraft and extract the desired .rerun file into `config/glowify/reruns`. If you switch game directories or Lunar profiles, copy the `config/glowify` folder to the new game directory.
 
 ## Color avoidance
 

@@ -41,4 +41,33 @@ class MacroStoreTest {
         }
         assertThrows(IOException.class, () -> store.read(run.id()));
     }
+
+    @Test void previousReleaseFilesSurviveUpgradeAndSnapshotIsNotOverwritten() throws IOException {
+        Path root = Files.createDirectories(dir.resolve("reruns"));
+        var store = new MacroStore(root);
+        for (String version : List.of("1.6.0", "1.7.0")) {
+            try (var in = getClass().getResourceAsStream("/reruns/" + version + ".bin")) {
+                Files.copy(in, root.resolve(java.util.UUID.randomUUID() + ".rerun"));
+            }
+        }
+        store.backupForVersion("1.8.0");
+        var runs = store.list();
+        assertEquals(2, runs.size());
+        try (var zip = new java.util.zip.ZipFile(dir.resolve("rerun-backups/glowify-1.8.0.zip").toFile())) {
+            for (var run : runs) {
+                String filename = run.id() + ".rerun";
+                assertEquals(25, store.read(run.id()).size());
+                assertArrayEquals(Files.readAllBytes(root.resolve(filename)), zip.getInputStream(zip.getEntry(filename)).readAllBytes());
+            }
+        }
+        store.delete(runs.getFirst());
+        store.backupForVersion("1.8.0");
+        store.backupForVersion("1.9.0");
+        try (var first = new java.util.zip.ZipFile(dir.resolve("rerun-backups/glowify-1.8.0.zip").toFile());
+             var next = new java.util.zip.ZipFile(dir.resolve("rerun-backups/glowify-1.9.0.zip").toFile())) {
+            assertEquals(2, first.size());
+            assertEquals(1, next.size());
+        }
+        assertEquals(1,store.list().size());
+    }
 }

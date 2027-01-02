@@ -43,6 +43,13 @@ public final class Rerun {
     private static Frame current;
 
     static void register() {
+        FabricLoader.getInstance().getModContainer("glowify").ifPresent(mod -> {
+            try {
+                macros.backupForVersion(mod.getMetadata().getVersion().getFriendlyString());
+            } catch (IOException ex) {
+                System.getLogger("Glowify").log(System.Logger.Level.WARNING, "Could not back up saved reruns", ex);
+            }
+        });
         ClientCommandRegistrationCallback.EVENT.register((d, access) -> d.register(literal("rerun")
             .executes(c -> arm(Minecraft.getInstance(), Items.SLIME_BALL))
             .then(literal("macro").executes(c -> arm(Minecraft.getInstance(), Items.MAGMA_CREAM)))
@@ -85,6 +92,8 @@ public final class Rerun {
     private static int arm(Minecraft mc, net.minecraft.world.item.Item item) {
         if (mc.player == null || mc.level == null) return 0;
         if (mode == Mode.READY) {
+            refreshSlot(mc);
+            if (slot < 0) { message(mc, "Free a hotbar slot for the rerun control."); return 0; }
             token = new ItemStack(item);
             message(mc, "Right-click " + token.getHoverName().getString() + " in slot " + (slot + 1));
             return 1;
@@ -205,6 +214,25 @@ public final class Rerun {
         return true;
     }
 
+    // The real inventory may change while a practice control is on the hotbar.
+    // Keep the run even if the player temporarily fills every slot.
+    private static void refreshSlot(Minecraft mc) {
+        Inventory inv = body.getInventory();
+        if (slot >= 0 && inv.getItem(slot).isEmpty()) return;
+        int old = slot;
+        slot = -1;
+        for (int i = 0; i < 9; i++) {
+            int candidate = (inv.getSelectedSlot() + i) % 9;
+            if (GhostItems.display(inv, candidate, inv.getItem(candidate)).isEmpty()) {
+                slot = candidate;
+                break;
+            }
+        }
+        if (slot >= 0) message(mc, "Rerun control moved to slot " + (slot + 1));
+        else if (old >= 0)
+            message(mc, "Free a hotbar slot for the rerun control.");
+    }
+
     private static void start(Minecraft mc) {
         if (menuPending && mc.screen == null) {
             menuPending = false;
@@ -212,11 +240,11 @@ public final class Rerun {
         }
         if (!mc.options.keyUse.isDown()) latch = false;
         if (mode == Mode.OFF) return;
-        if (mc.player != body || world != mc.level || !body.isAlive() || body.isPassenger()
-                || (token != null && !body.getInventory().getItem(slot).isEmpty())) {
+        if (mc.player != body || world != mc.level || !body.isAlive() || body.isPassenger()) {
             reset(mc, false);
             return;
         }
+        if (token != null && !playing()) refreshSlot(mc);
         if (recording() && (ghost.isRemoved() || !ghost.isAlive() || mc.getCameraEntity() != ghost || body.position().distanceToSqr(origin) > .04)) {
             reset(mc, true);
             message(mc, "Recording cancelled. Practice player or starting position changed.");
@@ -263,7 +291,7 @@ public final class Rerun {
         attack = use = false;
         mirror();
         ghost.drive(in, sprint);
-        if (frames.updateTimer()) message(mc, "Runtime: " + frames.size());
+        if (frames.updateTimer()) message(mc, slot < 0 ? "Free a hotbar slot for the rerun control." : "Runtime: " + frames.size());
         return true;
     }
 

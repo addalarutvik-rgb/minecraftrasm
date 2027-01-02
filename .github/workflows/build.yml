@@ -16,11 +16,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: glowify
-          path: build/libs/glowify-1.7.0.jar
+          path: build/libs/glowify-1.8.0.jar
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Glowify 1.7.0 with customizable ghost HUD'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Glowify 1.8.0 with macro backups and practice inventory'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -33,13 +33,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          jar tf glowify-1.7.0.jar | grep -Fx dev/glowify/client/Rerun.class
-          jar tf glowify-1.7.0.jar | grep -Fx dev/glowify/client/PracticePlayer.class
-          jar tf glowify-1.7.0.jar | grep -Fx dev/glowify/client/RerunMenu.class
-          jar tf glowify-1.7.0.jar | grep -Fx dev/glowify/client/GhostHudScreen.class
-          jar tf glowify-1.7.0.jar | grep -Fx dev/glowify/client/MacroStore.class
-          unzip -p glowify-1.7.0.jar fabric.mod.json | jq -e '.name == "Glowify" and (has("description") | not)'
-          sha256sum glowify-1.7.0.jar > SHA256SUMS
-          gh release create glowify-v1.7.0 glowify-1.7.0.jar SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Glowify 1.7.0 for Fabric 1.21.11" --notes "Adds a movable ghost HUD with custom colors, precise XYZ, yaw and pitch."
-          gh release download glowify-v1.7.0 --repo "$GITHUB_REPOSITORY" -p glowify-1.7.0.jar -D verify
+          jar tf glowify-1.8.0.jar | grep -Fx dev/glowify/client/Rerun.class
+          jar tf glowify-1.8.0.jar | grep -Fx dev/glowify/client/PracticePlayer.class
+          jar tf glowify-1.8.0.jar | grep -Fx dev/glowify/client/RerunMenu.class
+          jar tf glowify-1.8.0.jar | grep -Fx dev/glowify/client/GhostHudScreen.class
+          jar tf glowify-1.8.0.jar | grep -Fx dev/glowify/client/MacroStore.class
+          unzip -p glowify-1.8.0.jar fabric.mod.json | jq -e '.name == "Glowify" and (has("description") | not)'
+          sha256sum glowify-1.8.0.jar > SHA256SUMS
+          gh release create glowify-v1.8.0 glowify-1.8.0.jar SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Glowify 1.8.0 for Fabric 1.21.11" --notes "Backs up saved reruns across upgrades and enables inventory access during practice."
+          gh release download glowify-v1.8.0 --repo "$GITHUB_REPOSITORY" -p glowify-1.8.0.jar -D verify
           (cd verify && sha256sum -c ../SHA256SUMS)
